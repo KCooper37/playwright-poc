@@ -1,0 +1,86 @@
+name: E2E Testing Pipeline
+
+on:
+  push:
+    branches: [ 'main' ]
+  pull_request:
+    branches: [ '**' ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    timeout-minutes: 45
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - name: Prepare CakePHP Permissions
+      run: |
+        mkdir -p php-mortgage-app/tmp/cache/models php-mortgage-app/tmp/cache/persistent php-mortgage-app/logs
+        chmod -R 777 php-mortgage-app/tmp php-mortgage-app/logs
+      working-directory: ./apps
+
+    - name: Install React App dependencies
+      working-directory: ./apps/react-kanban-app
+      run: npm ci
+
+    - name: Start Docker Services & Wait for Health
+      run: docker compose up -d --wait --build
+
+    - name: Wait for React App to be ready
+      run: npx wait-on http-get://localhost:3000
+      timeout-minutes: 3
+
+    - name: Fix Node Modules Permissions from Docker
+      run: sudo chown -R $USER:$USER ./apps/react-kanban-app
+
+    - name: Install CakePHP Composer Dependencies
+      run: |
+        docker compose exec -T web composer install --no-interaction --prefer-dist
+
+    - name: Ensure Container Apache Permissions and Clear Cache
+      run: |
+        docker compose exec -T web chmod -R 777 /var/www/html/tmp /var/www/html/logs
+        docker compose exec -T web bin/cake cache clear_all
+
+    - name: Verify Web App Endpoint Response
+      run: |
+        curl -fsS http://localhost:8080/ | grep -i "Mortgage Calculator"
+
+    - name: Run PHPUnit tests
+      run: npm run test:phpunit
+
+    - name: Run React App Unit tests
+      working-directory: ./apps/react-kanban-app
+      run: npm run test -- --run
+
+    - name: Install Playwright dependencies
+      run: npm ci
+
+    - name: Install Playwright Browsers
+      run: npx playwright install --with-deps
+
+    - name: Run Playwright tests
+      run: npx playwright test
+
+    - name: Generate Allure Report
+      if: success() || failure()
+      run: npx allure generate allure-results --clean -o allure-report
+
+    - name: Upload Allure Report
+      if: success() || failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: playwright-allure-report
+        path: allure-report/
+
+    - name: Dump Docker Logs on Failure
+      if: failure()
+      run: docker compose logs

@@ -1,0 +1,47 @@
+
+services:
+  web:
+    build: .
+    ports:
+      - "8080:80"
+    volumes:
+      - ./apps/php-mortgage-app:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DB_HOST=db
+      - DB_USER=cmi_user
+      - DB_PASS=cmi_password
+      - DB_NAME=cmi_poc
+
+  db:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root_password
+      - MYSQL_DATABASE=cmi_poc
+      - MYSQL_USER=cmi_user
+      - MYSQL_PASSWORD=cmi_password
+    volumes:
+      - ./apps/php-mortgage-app/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u root -proot_password -e 'USE cmi_poc; SELECT 1 FROM mortgage_deals LIMIT 1;'"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  react-kanban-app:
+    image: node:20
+    working_dir: /app
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/react-kanban-app:/app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 3000"
+
+
+volumes:
+  db_data:
