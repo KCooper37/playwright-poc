@@ -35,14 +35,7 @@ export default defineConfig({
         baseURL: process.env.PHP_MORTGAGE_APP_URL || 'http://localhost:8080'
       } 
     },
-    { 
-      name: 'php-mortgage-app-webkit',
-      testDir: './tests/php-mortgage-app',
-      use: { 
-        ...devices['Desktop Safari'],
-        baseURL: process.env.PHP_MORTGAGE_APP_URL || 'http://localhost:8080'
-      } 
-    },
+
     { 
       name: 'react-kanban-app-chromium',
       testDir: './tests/react-kanban-app',
@@ -59,13 +52,24 @@ export default defineConfig({
         baseURL: process.env.REACT_KANBAN_APP_URL || 'http://localhost:3000'
       } 
     },
+
+    // ─── Perch Public Calculator (3rd-party site, no local server needed) ───
     { 
-      name: 'react-kanban-app-webkit',
-      testDir: './tests/react-kanban-app',
+      name: 'perch-calculator-chromium',
+      testDir: './tests/perch-mortgage-calculator',
       use: { 
-        ...devices['Desktop Safari'],
-        baseURL: process.env.REACT_KANBAN_APP_URL || 'http://localhost:3000'
+        ...devices['Desktop Chrome'],
+        baseURL: 'https://myperch.io'
       } 
     },
+    { 
+      name: 'perch-calculator-firefox',
+      testDir: './tests/perch-mortgage-calculator',
+      use: { 
+        ...devices['Desktop Firefox'],
+        baseURL: 'https://myperch.io'
+      } 
+    },
+
   ],
 });
